@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PR Whisperer — Know What Reviewers Will Say Before You Submit</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #e6edf3; min-height: 100vh; }
+    .container { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 32px; font-weight: 700; margin-bottom: 4px; background: linear-gradient(135deg, #58a6ff, #f78166); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .subtitle { color: #8b949e; font-size: 15px; margin-bottom: 28px; }
+
+    .input-section { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .input-section.full { grid-template-columns: 1fr; }
+    @media (max-width: 700px) { .input-section { grid-template-columns: 1fr; } }
+    
+    .input-group { display: flex; flex-direction: column; gap: 6px; }
+    .input-group label { font-size: 13px; font-weight: 600; color: #8b949e; }
+    .input-group textarea { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 14px; color: #e6edf3; font-size: 13px; font-family: 'SF Mono', 'Fira Code', monospace; resize: vertical; min-height: 200px; outline: none; transition: border-color 0.2s; }
+    .input-group textarea:focus { border-color: #58a6ff; }
+    .input-group textarea::placeholder { color: #484f58; }
+
+    .btn-row { display: flex; gap: 10px; margin-bottom: 24px; }
+    .btn { padding: 12px 24px; border-radius: 8px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+    .btn-primary { background: #238636; color: white; }
+    .btn-primary:hover { background: #2ea043; }
+    .btn-primary:disabled { background: #1a4d2a; cursor: not-allowed; }
+    .btn-ghost { background: transparent; color: #8b949e; border: 1px solid #30363d; }
+    .btn-ghost:hover { background: #21262d; color: #e6edf3; }
+
+    .verdict { padding: 20px 24px; border-radius: 12px; margin-bottom: 24px; font-size: 18px; font-weight: 700; text-align: center; }
+    .verdict.lgtm { background: #0d1f0d; border: 1px solid #238636; color: #3fb950; }
+    .verdict.changes { background: #2d1f0d; border: 1px solid #9e6a03; color: #d29922; }
+    .verdict.request { background: #2d0d0d; border: 1px solid #da3633; color: #f85149; }
+    .verdict.error { background: #2d0d0d; border: 1px solid #da3633; color: #f85149; font-size: 14px; }
+
+    .summary { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 16px 20px; margin-bottom: 20px; font-size: 15px; line-height: 1.6; }
+
+    .comments { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+    .comment-card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 16px; border-left: 4px solid; }
+    .comment-card.blocking { border-left-color: #f85149; }
+    .comment-card.nitpick { border-left-color: #8b949e; }
+    .comment-card.suggestion { border-left-color: #58a6ff; }
+    .comment-card.question { border-left-color: #d29922; }
+    .comment-header { display: flex; justify-content: space-between; margin-bottom: 8px; align-items: center; }
+    .comment-file { font-size: 12px; font-weight: 600; color: #58a6ff; font-family: monospace; }
+    .comment-line { font-size: 11px; color: #484f58; font-family: monospace; }
+    .comment-badge { padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .badge-blocking { background: #3d1418; color: #f85149; }
+    .badge-nitpick { background: #21262d; color: #8b949e; }
+    .badge-suggestion { background: #1f3358; color: #58a6ff; }
+    .badge-question { background: #3d2d0d; color: #d29922; }
+    .comment-text { font-size: 14px; color: #e6edf3; line-height: 1.5; margin-bottom: 8px; }
+    .comment-reasoning { font-size: 12px; color: #8b949e; font-style: italic; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
+    .section-card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 16px; }
+    .section-title { font-size: 13px; font-weight: 700; color: #8b949e; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .section-list { list-style: none; }
+    .section-list li { font-size: 13px; color: #e6edf3; padding: 4px 0; border-bottom: 1px solid #21262d; }
+    .section-list li:last-child { border-bottom: none; }
+    .section-list .praise-item { color: #3fb950; }
+    .section-list .improve-item { color: #d29922; }
+    .section-list .question-item { color: #79c0ff; }
+
+    .empty { text-align: center; padding: 60px 20px; color: #484f58; }
+    .empty-icon { font-size: 48px; margin-bottom: 12px; }
+    .empty p { font-size: 14px; }
+
+    .loading { display: inline-block; width: 16px; height: 16px; border: 2px solid #30363d; border-top-color: #58a6ff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>PR Whisperer</h1>
+    <p class="subtitle">Paste your diff + PR description — get AI predictions of exactly what reviewers will say before you submit</p>
+
+    <div class="input-section">
+      <div class="input-group">
+        <label>📄 Diff / Code Changes *</label>
+        <textarea id="diffInput" placeholder="Paste your git diff here...&#10;&#10;Example:&#10;diff --git a/src/app.js b/src/app.js&#10;--- a/src/app.js&#10;+++ b/src/app.js&#10;@@ -1,5 +1,7 @@&#10; function hello() {&#10;+  console.log('hello world');&#10;   return true;&#10; }"></textarea>
+      </div>
+      <div class="input-group">
+        <label>📝 PR Description (optional)</label>
+        <textarea id="prInput" placeholder="Add your PR title + description here...&#10;&#10;Example:&#10;Title: Fix login race condition&#10;&#10;This PR fixes a race condition in the login flow where..." style="font-family: -apple-system, sans-serif;"></textarea>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="analyzeBtn" onclick="analyze()">🔮 Predict Reviewer Comments</button>
+      <button class="btn btn-ghost" onclick="loadSample()">📋 Load Sample</button>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <script>
+    const API = '/api';
+
+    function loadSample() {
+      document.getElementById('diffInput').value = `diff --git a/server.js b/server.js
+--- a/server.js
++++ b/server.js
+@@ -1,8 +1,15 @@
+ const express = require('express');
+ const app = express();
+ 
++// TODO: add authentication
+ app.get('/api/users', (req, res) => {
+-  res.json({ users: [] });
++  res.json({ users: db.all('SELECT * FROM users') });
+ });
+ 
+ app.post('/api/login', (req, res) => {
+-  const { user, pass } = req.body;
+-  res.json({ token: user + pass });
++  const { username, password } = req.body;
++  const user = db.get('SELECT * FROM users WHERE username = ?', username);
++  if (user && user.password === password) {
++    res.json({ token: generateToken(user) });
++  } else {
++    res.status(401).json({ error: 'Invalid' });
++  }
+ });`;
+
+      document.getElementById('prInput').value = `Title: Implement user authentication
+
+This PR adds basic authentication to the API.
+I tested it locally and it seems to work fine.`;
+    }
+
+    async function analyze() {
+      const diff = document.getElementById('diffInput').value.trim();
+      const prDescription = document.getElementById('prInput').value.trim();
+      
+      if (!diff) {
+        showError('Please paste your diff first');
+        return;
+      }
+
+      const btn = document.getElementById('analyzeBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="loading"></span> Analyzing like a senior reviewer...';
+
+      try {
+        const res = await fetch(`${API}/analyze`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ diff, prDescription })
+        });
+        const data = await res.json();
+        renderResults(data);
+      } catch (err) {
+        showError('Failed to analyze. Please try again.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '🔮 Predict Reviewer Comments';
+      }
+    }
+
+    function renderResults(data) {
+      const container = document.getElementById('results');
+      
+      if (data.error) {
+        container.innerHTML = `<div class="verdict error">⚠️ ${data.error}</div>`;
+        return;
+      }
+
+      const verdictClass = {
+        'LGTM': 'lgtm',
+        'Needs Changes': 'changes',
+        'Request Changes': 'request'
+      }[data.overall_verdict] || 'changes';
+
+      let html = `<div class="verdict ${verdictClass}">${data.overall_verdict || 'Review'} — ${data.summary || ''}</div>`;
+
+      if (data.comments && data.comments.length > 0) {
+        html += '<div class="comments">';
+        for (const c of data.comments) {
+          html += `
+          <div class="comment-card ${c.severity || 'nitpick'}">
+            <div class="comment-header">
+              <div>
+                <span class="comment-file">${c.file || 'general'}</span>
+                ${c.line ? `<span class="comment-line">:${c.line}</span>` : ''}
+              </div>
+              <span class="comment-badge badge-${c.severity || 'nitpick'}">${c.severity || 'nitpick'}</span>
+            </div>
+            <div class="comment-text">${escapeHtml(c.comment || '')}</div>
+            ${c.reasoning ? `<div class="comment-reasoning">"${escapeHtml(c.reasoning)}"</div>` : ''}
+          </div>`;
+        }
+        html += '</div>';
+      }
+
+      const twoCol = [];
+      if (data.praise && data.praise.length > 0) {
+        twoCol.push(`<div class="section-card"><div class="section-title">✅ Praise</div><ul class="section-list">${data.praise.map(p => `<li class="praise-item">${escapeHtml(p)}</li>`).join('')}</ul></div>`);
+      }
+      if (data.improvements && data.improvements.length > 0) {
+        twoCol.push(`<div class="section-card"><div class="section-title">💡 Suggested Improvements</div><ul class="section-list">${data.improvements.map(i => `<li class="improve-item">${escapeHtml(i)}</li>`).join('')}</ul></div>`);
+      }
+      if (data.likely_questions && data.likely_questions.length > 0) {
+        twoCol.push(`<div class="section-card"><div class="section-title">❓ Likely Questions</div><ul class="section-list">${data.likely_questions.map(q => `<li class="question-item">${escapeHtml(q)}</li>`).join('')}</ul></div>`);
+      }
+
+      if (twoCol.length > 0) {
+        html += `<div class="two-col">${twoCol.join('')}</div>`;
+      }
+
+      container.innerHTML = html;
+    }
+
+    function showError(msg) {
+      document.getElementById('results').innerHTML = `<div class="verdict error">⚠️ ${msg}</div>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+  </script>
+</body>
+</html>
